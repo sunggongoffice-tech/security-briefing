@@ -170,6 +170,7 @@ main .home-rail .weekly-destinations {display:grid;grid-template-columns:repeat(
 .ufo-lights circle:nth-child(2n) {animation-delay:.45s}
 @keyframes ufo-blink {50% {opacity:.25}}
 .warp-ring {position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid #b9fbff;box-shadow:0 0 18px #8ff7ff,inset 0 0 18px #8ff7ff;opacity:0}
-.drifter {position:absolute;left:0;top:0;filter:blur(1.2px) drop-shadow(0 6px 14px #0009)}
+.drifter {position:absolute;left:0;top:0;filter:blur(1.2px) drop-shadow(0 3px 5px color-mix(in srgb,var(--scene-light,#ff8a3d) 35%,transparent)) drop-shadow(0 8px 16px #000b)}
+.drifter .lit,.drifter path[style] {transition:stop-color 3s,stroke 3s}
 .drifter svg {width:100%;height:100%;display:block}
 @media (prefers-reduced-motion: reduce) {.ufo-lights circle {animation:none}}

@@ -107,8 +107,15 @@ export function createOrbit(container) {
     let elapsed = 0;
     let contextLost = false;
 
+    let litBody = -1;
     function draw() {
         uniforms.seconds.value = elapsed;
+        // Same schedule as the shader: blue planet, ringed planet, black hole. visitors.js tints its rim light with it.
+        const body = Math.floor(elapsed / 15 + .5) % 3;
+        if (body !== litBody) {
+            litBody = body;
+            container.parentElement?.style.setProperty('--scene-light', ['#8cc8ff', '#ffb57a', '#ff9b52'][body]);
+        }
         renderer.render(scene, camera);
         container.classList.add('is-rendered');
     }
