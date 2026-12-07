@@ -41,37 +41,38 @@
         const step = Math.sin(pace * Math.PI), lift = Math.max(0, step), lift2 = Math.max(0, -step);
         const y = 106 - 2.5 * Math.max(lift, lift2) + 3 * crouch;
         ctx.save();
-        ctx.fillStyle = 'rgba(3,10,14,.55)';ctx.beginPath();ctx.ellipse(x + 3, 108, 22, 3, 0, 0, Math.PI * 2);ctx.fill();
-        ctx.translate(x, y);ctx.scale(1.7, 1.7);  // big enough to read in the small dock card
+        lamp(x + 2, 98, 34, '#7fe0d655');
+        ctx.fillStyle = 'rgba(3,10,14,.6)';ctx.beginPath();ctx.ellipse(x + 3, 108, 26, 3.4, 0, 0, Math.PI * 2);ctx.fill();
+        ctx.translate(x, y);ctx.scale(2.1, 2.1);  // big enough to read in the small dock card
         ctx.lineCap = 'round';ctx.lineJoin = 'round';
         // Tail sways behind, legs tiptoe with high knees.
-        ctx.strokeStyle = '#1b262c';ctx.lineWidth = 2.2;ctx.beginPath();ctx.moveTo(8, -12);
+        ctx.strokeStyle = '#4b6b75';ctx.lineWidth = 2.2;ctx.beginPath();ctx.moveTo(8, -12);
         ctx.quadraticCurveTo(20, -10 + 3 * Math.sin(t * 5), 26, -18 + 2 * Math.sin(t * 4));ctx.stroke();
-        ctx.strokeStyle = '#26343b';ctx.lineWidth = 2;
+        ctx.strokeStyle = '#5a7c86';ctx.lineWidth = 2;
         for (const [k, l] of [[-1, lift], [1, lift2]]) {
             ctx.beginPath();ctx.moveTo(2 + 2 * k, -11);ctx.lineTo(5 + 3 * k - 5 * l, -6 - 5 * l);ctx.lineTo(2 + 3 * k - 3 * l, -l * 3);ctx.stroke();
         }
         // Hunched body, glossy like wet carapace.
         const shell = ctx.createLinearGradient(-6, -26, 8, -8);
-        shell.addColorStop(0, '#5f8690');shell.addColorStop(.45, '#16222a');shell.addColorStop(1, '#0b1217');
+        shell.addColorStop(0, '#9cc7cc');shell.addColorStop(.45, '#3c5864');shell.addColorStop(1, '#1a2830');
         ctx.fillStyle = shell;ctx.beginPath();ctx.ellipse(1, -15, 7.5, 5.5, -.55 + .25 * crouch, 0, Math.PI * 2);ctx.fill();
-        ctx.strokeStyle = '#8fc2c866';ctx.lineWidth = .6;ctx.stroke();
+        ctx.strokeStyle = '#c8fbffcc';ctx.lineWidth = .8;ctx.stroke();
         // Sneaky raised claws.
-        ctx.strokeStyle = '#2d3d45';ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#6a8e98';ctx.lineWidth = 1.6;
         ctx.beginPath();ctx.moveTo(-3, -17);ctx.lineTo(-9, -15 - 2 * lift);ctx.lineTo(-11, -19 - 2 * lift);ctx.stroke();
         ctx.beginPath();ctx.moveTo(-1, -16);ctx.lineTo(-7, -11 - 2 * lift2);ctx.lineTo(-10, -14 - 2 * lift2);ctx.stroke();
         // Long swept-back head that turns toward the viewer while it checks for witnesses.
         const turn = Math.max(-1, Math.min(1, look));
         ctx.save();ctx.translate(-5, -22 + crouch);ctx.rotate(-.35 + .25 * turn);
         const head = ctx.createLinearGradient(-4, -6, 14, 4);
-        head.addColorStop(0, '#7aa1a9');head.addColorStop(.35, '#1d2b33');head.addColorStop(1, '#0a1014');
+        head.addColorStop(0, '#b4dde0');head.addColorStop(.35, '#456470');head.addColorStop(1, '#1a2830');
         ctx.fillStyle = head;ctx.beginPath();ctx.ellipse(5 - 2 * Math.abs(turn), -2, 10 - 3 * Math.abs(turn), 4.6, .2, 0, Math.PI * 2);ctx.fill();
-        ctx.strokeStyle = '#8fc2c866';ctx.lineWidth = .6;ctx.stroke();
+        ctx.strokeStyle = '#c8fbffcc';ctx.lineWidth = .8;ctx.stroke();
         ctx.strokeStyle = '#9fc4c855';ctx.lineWidth = .7;ctx.beginPath();ctx.ellipse(6, -3.4, 6, 1.6, .2, Math.PI, Math.PI * 1.9);ctx.stroke();
         const blink = (u > 3.45 && u < 3.55) ? .15 : 1;
         const ex = -3 + 2.2 * turn;
         for (const dx of [0, 3.1]) {
-            lamp(ex + dx, -2.2, 3.2, '#9dff7a66');
+            lamp(ex + dx, -2.2, 4.5, '#b8ff7aaa');
             ctx.fillStyle = '#c9ff8a';ctx.beginPath();ctx.ellipse(ex + dx, -2.2, 1.05, 1.35 * blink, 0, 0, Math.PI * 2);ctx.fill();
         }
         ctx.restore();
