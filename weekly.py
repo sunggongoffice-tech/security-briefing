@@ -177,7 +177,8 @@ def invoke(provider, prompt, model=""):
                     '--sandbox','read-only','-c','features.shell_tool=false','-o',str(result_file),'-']
         else:
             policy = Path(folder)/'summary.toml'
-            policy.write_text('[[rule]]\npriority = 999\ndecision = "deny"\n', encoding='utf-8')
+            # Gemini CLI 0.71 rejects a rule without toolName, and then runs with tools allowed.
+            policy.write_text('[[rule]]\ntoolName = "*"\npriority = 999\ndecision = "deny"\n', encoding='utf-8')
             args = [program,'--policy',str(policy),'--output-format','json','-p','Summarize the supplied RSS data.']
         if model:
             if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}', model):
@@ -370,7 +371,8 @@ def settings(db,notice=''):
             pieces.append(f'<form action="/weekly/{action}/{provider}" method="post"><button aria-label="{name} {label}"{attr}>{label}</button></form>')
         pieces.append('</div></div>')
     pieces.append('<h2>브리핑 모델</h2><form method="post" action="/weekly/preferences"><div class="model-deck">')
-    models = {'codex':['gpt-6.2-sol','gpt-6.2-astra'], 'gemini':['gemini-2.5-pro','gemini-2.5-flash']}
+    models = {'codex':['gpt-6.2-sol','gpt-6.2-astra'], 'gemini':['gemini-3.1-pro-preview','gemini-3.8-flash','gemini-3.5-flash','gemini-3-pro-preview','gemini-2.5-pro','gemini-2.5-flash']}
+    # shortcut: Gemini CLI has no model cache like Codex, so this mirrors the 0.71.1 model picker; update it with cli_setup's pin.
     try:
         catalog = json.loads((Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))/'models_cache.json').read_text(encoding='utf-8'))
         ids = [m['slug'] for m in catalog['models'] if isinstance(m.get('slug'),str) and m.get('visibility','list')=='list']

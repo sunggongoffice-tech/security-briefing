@@ -63,5 +63,29 @@ class UpdateTest(unittest.TestCase):
             check_update(db)  # dev checkout: no installed root, so nothing happens
 
 
+
+class WeeklyTest(unittest.TestCase):
+    def test_gemini_policy_denies_all_tools_and_settings_list_new_models(self):
+        from unittest.mock import patch
+        import subprocess
+        import weekly
+        seen = {}
+
+        def fake_run(args, **kwargs):
+            seen['args'] = args
+            seen['policy'] = Path(args[args.index('--policy') + 1]).read_text(encoding='utf-8')
+            return subprocess.CompletedProcess(args, 0, b'{"response": "OK"}', b'')
+
+        with patch.object(weekly, 'cli', return_value='gemini'), patch.object(weekly.subprocess, 'run', fake_run):
+            self.assertEqual(weekly.invoke('gemini', 'p', 'gemini-3.8-flash'), 'OK')
+        self.assertIn('toolName = "*"', seen['policy'])
+        self.assertIn('decision = "deny"', seen['policy'])
+        self.assertEqual(seen['args'][1:3], ['--model', 'gemini-3.8-flash'])
+        with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'test.db')) as db:
+            html = weekly.settings(db)
+        self.assertIn('Gemini 3.1-pro-preview', html)
+        self.assertIn('value="gemini-2.5-flash"', html)
+
+
 if __name__ == '__main__':
     unittest.main()
