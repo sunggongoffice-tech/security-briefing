@@ -469,8 +469,9 @@ class Handler(BaseHTTPRequestHandler):
                         start = datetime.fromisoformat(week).replace(tzinfo=weekly.KST)
                         if week != str(start.date()) or start.weekday() or start > latest:
                             raise ValueError('완료된 주차를 선택하세요.')
-                        created = weekly.generate(db,provider,start,start+timedelta(days=7))
-                        notice = '브리핑이 준비되었습니다.' if created else '이 주차는 이미 작성되어 기존 문서를 그대로 표시합니다.'
+                        replace = fields.get('replace') == ['1']
+                        created = weekly.generate(db,provider,start,start+timedelta(days=7),replace)
+                        notice = ('브리핑을 새로 만들었습니다.' if replace else '브리핑이 준비되었습니다.') if created else '이 주차는 이미 작성되어 기존 문서를 그대로 표시합니다. 새로 만들려면 다시 만들기를 누르세요.'
                 except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
                     notice = str(error) if isinstance(error,ValueError) else 'CLI를 실행하지 못했습니다. 설치 상태와 로그인, 연결을 확인하세요.'
             params = {'notice': notice[:300]}

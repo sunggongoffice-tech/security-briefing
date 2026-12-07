@@ -87,5 +87,34 @@ class WeeklyTest(unittest.TestCase):
         self.assertIn('value="gemini-2.5-flash"', html)
 
 
+class RegenerateTest(unittest.TestCase):
+    def test_replace_overwrites_only_after_a_valid_new_report(self):
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        import weekly
+        start = datetime(2026, 11, 16, tzinfo=weekly.KST)
+        def reply(lead):
+            return json.dumps({'focus': '제목', 'lead': lead, 'issues': [], 'practice': None,
+                               'news': {'lead': lead, 'items': [{'title': '사건', 'body': '요약', 'sources': [1]}]}}, ensure_ascii=False)
+        with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'test.db')) as db:
+            with db:
+                db.execute("INSERT INTO articles VALUES ('https://example.com/a','기사','보안뉴스','2026-11-17T01:00:00+00:00',NULL)")
+                db.execute("INSERT INTO excerpts VALUES ('https://example.com/a','발췌')")
+            body = lambda: json.loads(db.execute('SELECT body FROM weekly_reports').fetchone()[0])['news']['lead']
+            with patch.object(weekly, 'invoke', return_value=reply('처음')):
+                self.assertTrue(weekly.generate(db, 'codex', start, start + timedelta(days=7)))
+            with patch.object(weekly, 'invoke', return_value=reply('두번째')):
+                self.assertFalse(weekly.generate(db, 'codex', start, start + timedelta(days=7)))
+                self.assertEqual(body(), '처음')
+                self.assertIn('다시 만들기', weekly.archive(db, '2026-11-16'))
+                self.assertTrue(weekly.generate(db, 'codex', start, start + timedelta(days=7), replace=True))
+                self.assertEqual(body(), '두번째')
+            with patch.object(weekly, 'invoke', return_value='깨진 응답'):
+                with self.assertRaises(ValueError):
+                    weekly.generate(db, 'codex', start, start + timedelta(days=7), replace=True)
+            self.assertEqual(body(), '두번째')
+            self.assertEqual(db.execute('SELECT count(*) FROM weekly_jobs').fetchone()[0], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

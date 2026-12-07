@@ -198,7 +198,8 @@ def invoke(provider, prompt, model=""):
         return body
 
 
-def generate(db, provider, start, end):
+def generate(db, provider, start, end, replace=False):
+    """replace: build a fresh report; the saved one is overwritten only after the new one validates."""
     if provider not in NAMES:
         raise ValueError('지원하지 않는 AI입니다.')
     key = (start.date().isoformat(), provider)
@@ -206,12 +207,12 @@ def generate(db, provider, start, end):
         db.execute('BEGIN IMMEDIATE')
         model = selected_model(db,provider)
         saved = db.execute('SELECT body,sources FROM weekly_reports WHERE week=? AND provider=?',key).fetchone()
-        previous = audit_report.unpack(saved['body']) if saved else None
+        previous = audit_report.unpack(saved['body']) if saved and not replace else None
         keep_skills = previous is not None
         legacy = previous.get('legacy_summary') if previous else None
         if keep_skills and (previous.get('news') or legacy):
             return False
-        if saved and not keep_skills:
+        if saved and not keep_skills and not replace:
             legacy = dict(body=saved['body'],sources=json.loads(saved['sources']))
         rows = articles(db,start,end)
         if not rows:
@@ -265,7 +266,7 @@ def generate(db, provider, start, end):
             result['legacy_summary']=legacy
         body = json.dumps(result,ensure_ascii=False)
         with db:
-            db.execute('INSERT OR IGNORE INTO report_models VALUES(?,?,?)',(*key,model))
+            db.execute(f'INSERT OR {"REPLACE" if replace else "IGNORE"} INTO report_models VALUES(?,?,?)',(*key,model))
             if keep_skills:
                 db.execute('UPDATE weekly_reports SET body=? WHERE week=? AND provider=?',(body,*key))
             else:
@@ -461,7 +462,12 @@ def archive(db, week='', notice='',skills=False):
     tabs = ''.join(f'<a href="{url}?week={selected}" '+('aria-current="page"' if route==url else '')+f'>{label}</a>' for url,label in [('/archive','기사 요약'),('/skills','심사 참고자료')])
     toolbar = '<div class="archive-tools"><nav class="report-tabs" aria-label="보고서 종류">'+tabs+'</nav>'
     disabled = '' if any(row['body'] for row in articles(db,start,start+timedelta(days=7))) else ' disabled'
-    toolbar += f'<form method="post" action="/weekly/generate"><input type="hidden" name="week" value="{selected}"><input type="hidden" name="view" value="{route}"><select name="provider" aria-label="브리핑 생성 AI">{ai_options(setting[0] if setting else "codex")}</select><button{disabled}>브리핑 생성</button></form>'
+    toolbar += f'<form method="post" action="/weekly/generate"><input type="hidden" name="week" value="{selected}"><input type="hidden" name="view" value="{route}"><select name="provider" aria-label="브리핑 생성 AI">{ai_options(setting[0] if setting else "codex")}</select><button{disabled}>브리핑 생성</button>'
+    if not disabled and db.execute('SELECT 1 FROM weekly_reports WHERE week=?',(selected,)).fetchone():
+        toolbar += ('<details class="regenerate"><summary>다시 만들기</summary><div><p>고른 AI로 이 주차의 기사 요약과 심사 참고자료를 새로 만듭니다. '
+                    '새 문서가 완성되면 기존 문서를 바꾸고, 실패하면 기존 문서를 그대로 둡니다.</p>'
+                    '<button name="replace" value="1">기존 문서 바꾸기</button></div></details>')
+    toolbar += '</form>'
     toolbar += '<a href="/settings">설정</a></div>'
     return f'''<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · 보안 브리핑</title>

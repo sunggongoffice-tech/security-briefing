@@ -117,3 +117,9 @@ main.archive.settings{position:relative;max-width:62rem}.settings .skin-switch{r
 }
 [data-skin=sf] .archive header.station-banner a.archive-return {background:#ffc48f;color:#25180c;border-color:#ffddb8}
 .archive header.station-banner a.archive-return:hover {text-decoration:underline;text-underline-offset:.2em}
+.regenerate{position:relative}
+.regenerate summary{list-style:none;cursor:pointer;color:var(--muted);border:1px dashed var(--line);border-radius:3px;padding:.4rem .8rem}
+.regenerate summary::-webkit-details-marker{display:none}
+.regenerate[open] summary{color:var(--teal);border-color:var(--teal)}
+.regenerate>div{position:absolute;right:0;top:calc(100% + .4rem);z-index:3;width:min(22rem,80vw);display:grid;gap:.7rem;justify-items:end;padding:.8rem .9rem;background:var(--paper);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 24px #0003}
+.regenerate>div p{margin:0;font-size:.88rem;line-height:1.55;justify-self:stretch}
