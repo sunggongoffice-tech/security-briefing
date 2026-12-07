@@ -15,6 +15,7 @@ from unicodedata import normalize
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
+import shared
 import updater
 import weekly
 from xml.etree import ElementTree
@@ -274,7 +275,10 @@ def render(db, category, new_only=False):
     update = statuses.get(UPDATE_STATUS)
     update_note = f'<span class="failure">업데이트 실패 · {escape(update["last_error"])}</span>' if update and update['last_error'] else ''
     program_status = f'<li><strong>프로그램</strong><span>v{updater.VERSION}</span>{update_note}</li>'
-    last_sync = max((row['last_success'] or '' for name, row in statuses.items() if name != UPDATE_STATUS), default='')
+    shared_row = statuses.get(shared.STATUS)
+    if shared_row and shared_row['last_error']:
+        program_status += f'<li><strong>{shared.STATUS}</strong><span class="failure">받기 실패 · {escape(shared_row["last_error"])}</span></li>'
+    last_sync = max((row['last_success'] or '' for name, row in statuses.items() if name not in (UPDATE_STATUS, shared.STATUS)), default='')
     return f'''<!doctype html>
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보안 브리핑</title>
@@ -471,6 +475,8 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError('완료된 주차를 선택하세요.')
                         replace = fields.get('replace') == ['1']
                         created = weekly.generate(db,provider,start,start+timedelta(days=7),replace)
+                        if created:
+                            shared.publish(db)
                         notice = ('브리핑을 새로 만들었습니다.' if replace else '브리핑이 준비되었습니다.') if created else '이 주차는 이미 작성되어 기존 문서를 그대로 표시합니다. 새로 만들려면 다시 만들기를 누르세요.'
                 except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
                     notice = str(error) if isinstance(error,ValueError) else 'CLI를 실행하지 못했습니다. 설치 상태와 로그인, 연결을 확인하세요.'
@@ -483,6 +489,17 @@ class Handler(BaseHTTPRequestHandler):
             target = ('/skills' if fields.get('view') == ['/skills'] else '/archive') if action == 'generate' else '/settings'
             self.send_header('Location', target + '?' + urlencode(params))
             self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            return
+        if path.path in ('/shared/on', '/shared/off'):
+            with closing(connect(self.server.db_path)) as db:
+                shared.set_publish(db, path.path == '/shared/on')
+                if path.path == '/shared/on':
+                    shared.publish(db)
+                    error = shared.state(db)['error']
+                notice = ('공용 브리핑 배포를 켰습니다.' + (f' 업로드 오류: {error}' if error else '')) if path.path == '/shared/on' else '공용 브리핑 배포를 껐습니다.'
+            self.send_response(303)
+            self.send_header('Location', '/settings?' + urlencode({'notice': notice[:300]}))
             self.end_headers()
             return
         if path.path == '/shutdown':
@@ -554,6 +571,8 @@ def main():
         with closing(connect(args.db)) as db:
             ok = collect(db)
             weekly.automatic(db)
+            shared.publish(db)
+            shared.receive(db)
             check_update(db)
             return 0 if ok else 1
 

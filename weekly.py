@@ -285,7 +285,8 @@ def panel(db, start, end, notice='', skills=False):
     pieces=[f'<section class="brief"><h2>{"ISMS 심사 참고자료" if skills else "주간 기사 요약"}</h2><p>{key} ~ {(end-timedelta(days=1)).date()} · 수집 기사 {count}건</p>']
     if notice:
         pieces.append('<p role="status">'+escape(notice)+'</p>')
-    for provider,name in NAMES.items():
+    # 'shared' is the briefing another PC published (shared.py); shown after this PC's own.
+    for provider,name in [*NAMES.items(), ('shared', '공용')]:
         saved=db.execute('SELECT body,sources FROM weekly_reports WHERE week=? AND provider=?',(key,provider)).fetchone()
         if saved:
             sources=json.loads(saved['sources'])
@@ -415,7 +416,27 @@ def settings(db,notice=''):
 <a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noreferrer">Google 계정 안내</a></li>
 <li>로그인 후 앱으로 돌아와 서고 상단에서 AI를 고르고 브리핑 생성을 누르세요. 매주 받아보려면 설정에서 자동 생성 AI를 선택하고 저장하세요.
 월요일 첫 예약 수집 때 생성하며 PC가 꺼져 있었다면 그 주의 다음 수집 때 시도합니다. 생성한 결과는 이 PC에 저장됩니다.</li></ol></details>""")
+    pieces.append(shared_section(db))
     return ''.join(pieces)+'</section></main></html>'
+
+
+def shared_section(db):
+    import shared  # shared imports this module
+    current = shared.state(db)
+    status = db.execute('SELECT * FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()
+    html = ['<h2>공용 브리핑</h2>']
+    if current and current['publish']:
+        when = current['published'] or ''
+        html.append('<p>이 PC가 만든 브리핑을 GitHub에 올려 다른 분들 앱이 자동으로 받아 갑니다. 새 브리핑을 만들면 30분 안에 올라갑니다.</p>')
+        html.append(f'<p role="status">마지막 배포: {escape(when[:16].replace("T", " ")) or "아직 없음"} (UTC)' + (f' · 오류: {escape(current["error"])}' if current['error'] else '') + '</p>')
+        html.append('<form method="post" action="/shared/off"><button>배포 끄기</button></form>')
+    else:
+        got = status['last_success'] if status else ''
+        html.append('<p>AI를 쓰지 않아도 다른 분이 만든 주간 브리핑을 자동으로 받아 요약 서고에 <b>공용</b>으로 보여 줍니다.</p>')
+        html.append(f'<p role="status">마지막 확인: {escape((got or "")[:16].replace("T", " ")) or "아직 없음"} (UTC)' + (f' · 오류: {escape(status["last_error"])}' if status and status['last_error'] else '') + '</p>')
+        if shared.gh():
+            html.append('<details><summary>이 PC에서 공용 브리핑 배포하기</summary><p>이 PC의 브리핑(최근 8주)을 공개 GitHub 저장소에 올립니다. GitHub CLI(gh) 로그인이 필요합니다.</p><form method="post" action="/shared/on"><button>배포 켜기</button></form></details>')
+    return ''.join(html)
 
 
 def preference(db, provider):

@@ -116,5 +116,50 @@ class RegenerateTest(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM weekly_jobs').fetchone()[0], 0)
 
 
+class SharedBriefingTest(unittest.TestCase):
+    def report(self, lead, url='https://example.com/a'):
+        body = json.dumps({'format': 'isms-audit-2', 'focus': 'f', 'lead': lead, 'issues': [], 'practice': None,
+                           'news': {'lead': lead, 'items': [{'title': 't', 'body': 'b', 'sources': [1]}],
+                                    'references': [{'id': 1, 'title': '기사', 'publisher': 'p', 'url': url}]}}, ensure_ascii=False)
+        return body, json.dumps([{'id': 1, 'title': '기사', 'publisher': 'p', 'url': url}], ensure_ascii=False)
+
+    def test_publisher_uploads_changes_once_and_receivers_show_them(self):
+        import subprocess
+        from unittest.mock import patch
+        import audit_report, shared, weekly
+        fmt = audit_report.FORMAT
+        with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'pub.db')) as pub,                 closing(connect(Path(directory) / 'sub.db')) as sub:
+            body, sources = self.report('공유할 흐름')
+            body = body.replace('isms-audit-2', fmt)
+            with pub:
+                pub.execute('INSERT INTO weekly_reports VALUES (?,?,?,?)', ('2026-11-30', 'codex', body, sources))
+            calls = []
+            def run(args, **kwargs):
+                calls.append(args[1:3])
+                ok = args[2] == 'create' or len(calls) > 2
+                return subprocess.CompletedProcess(args, 0 if ok else 1, b'', b'')
+            self.assertFalse(shared.publish(pub, run))  # off by default
+            shared.set_publish(pub, True)
+            with patch.object(shared, 'gh', return_value='gh'):
+                self.assertTrue(shared.publish(pub, run))   # upload fails, release gets created
+                self.assertEqual(calls, [['release', 'upload'], ['release', 'create']])
+                self.assertFalse(shared.publish(pub, run))  # unchanged: nothing uploaded
+            payload = shared.export(pub)
+            self.assertEqual(shared.receive(pub, lambda url, limit: payload), 0)  # publisher never imports its own
+            self.assertEqual(shared.receive(sub, lambda url, limit: payload), 1)
+            self.assertEqual(shared.receive(sub, lambda url, limit: payload), 0)
+            html = weekly.panel(sub, *[__import__('datetime').datetime(2026, 11, 30, tzinfo=weekly.KST) + __import__('datetime').timedelta(days=d) for d in (0, 7)])
+            self.assertIn('공용 주간 브리핑', html)
+            self.assertIn('공유할 흐름', html)
+            bad_body, bad_sources = self.report('나쁜 링크', 'javascript:alert(1)')
+            bad = json.dumps({'format': 1, 'weeks': {'2026-11-23': {'provider': 'codex', 'body': bad_body.replace('isms-audit-2', fmt), 'sources': json.loads(bad_sources)}}}).encode()
+            self.assertEqual(shared.receive(sub, lambda url, limit: bad), 0)
+            from urllib.error import HTTPError
+            def missing(url, limit):
+                raise HTTPError(url, 404, 'Not Found', None, None)
+            shared.receive(sub, missing)
+            self.assertIsNone(sub.execute('SELECT last_error FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()[0])
+
+
 if __name__ == '__main__':
     unittest.main()
