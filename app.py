@@ -60,6 +60,7 @@ STATIC_FILES = {
     '/static/skins.js': 'text/javascript',
     '/static/tour.js': 'text/javascript',
     '/static/orbit.js': 'text/javascript',
+    '/static/visitors.js': 'text/javascript',
     '/static/three.module.min.js': 'text/javascript',
     '/static/three.core.min.js': 'text/javascript',
 }
@@ -280,6 +281,7 @@ def render(db, category, new_only=False):
 <link rel="stylesheet" href="/static/skins.css">
 <script src="/static/skins.js"></script><script defer src="/static/hex-field.js"></script>
 <script defer src="/static/tour.js"></script>
+<script defer src="/static/visitors.js"></script>
 <style>
 :root{{color-scheme:light;--paper:#f8f5ed;--ink:#222923;--muted:#535b52;--line:#d2ccbe;--teal:#145b50;--panel:#eeefe4;--serif:"Batang","바탕","Noto Serif CJK KR",serif}}
 *{{box-sizing:border-box}}
