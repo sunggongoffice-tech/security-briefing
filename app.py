@@ -15,6 +15,7 @@ from unicodedata import normalize
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
+import updater
 import weekly
 from xml.etree import ElementTree
 
@@ -65,6 +66,7 @@ STATIC_FILES = {
 FEED_LIMIT = 2 * 1024 * 1024
 SEOUL = timezone(timedelta(hours=9))
 EMPTY_BASELINE = '1970-01-01T00:00:00.000000+00:00'
+UPDATE_STATUS = '프로그램 업데이트'
 
 
 def connect(path):
@@ -98,7 +100,7 @@ def connect(path):
 
 
 def fetch(url):
-    request = Request(url, headers={'User-Agent': 'IssueCollector/1.0 (desktop RSS reader)'})
+    request = Request(url, headers={'User-Agent': f'IssueCollector/{updater.VERSION} (desktop RSS reader)'})
     with urlopen(request, timeout=15) as response:
         body = response.read(FEED_LIMIT + 1)
     if len(body) > FEED_LIMIT:
@@ -268,7 +270,10 @@ def render(db, category, new_only=False):
         f'<li><span>{escape(name)}</span><b>{count}</b><meter min="0" max="{total}" value="{count}" aria-label="{escape(name)} 기사 수"></meter></li>'
         for name, count in publisher_counts
     )
-    last_sync = max((row['last_success'] or '' for row in statuses.values()), default='')
+    update = statuses.get(UPDATE_STATUS)
+    update_note = f'<span class="failure">업데이트 실패 · {escape(update["last_error"])}</span>' if update and update['last_error'] else ''
+    program_status = f'<li><strong>프로그램</strong><span>v{updater.VERSION}</span>{update_note}</li>'
+    last_sync = max((row['last_success'] or '' for name, row in statuses.items() if name != UPDATE_STATUS), default='')
     return f'''<!doctype html>
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보안 브리핑</title>
@@ -329,7 +334,7 @@ nav a[aria-current],nav a:hover{{color:var(--teal);border-color:var(--teal)}}
 <button type="button" data-skin-option="sf" aria-pressed="false">SF</button></span></div>
 <h1>보안 브리핑</h1>
 <details><summary>수집 상태 {counts['success']}/{len(status_text)}{status_summary}</summary>
-<ul class="status-list">{''.join(status_text)}</ul></details></header>
+<ul class="status-list">{''.join(status_text)}{program_status}</ul></details></header>
 <div class="home-rail">
 <nav class="weekly-destinations" aria-label="주간 브리핑과 심사 참고자료">
 <a href="/archive"><strong>요약 서고</strong><small>한 주의 주요 뉴스와 출처</small></a>
@@ -519,29 +524,34 @@ class LocalServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def check_update(db, root=None, prepare=updater.prepare, launch=updater.launch):
+    root = root or updater.installed_root()
+    if not root:
+        return  # dev checkout: never touch the installed copy
+    try:
+        target = prepare(root)
+        if target:
+            launch(target)
+        error = None
+    except (OSError, ValueError, KeyError) as failure:
+        error = str(failure)[:400] or type(failure).__name__
+    with db:
+        db.execute('''
+            INSERT INTO feed_status VALUES (?, ?, ?)
+            ON CONFLICT(category) DO UPDATE SET last_success = coalesce(excluded.last_success, last_success), last_error = excluded.last_error
+        ''', (UPDATE_STATUS, None if error else timestamp(datetime.now(timezone.utc)), error))
+
+
 def main():
-    if getattr(sys, 'frozen', False) and len(sys.argv) == 1:
-        installer = Path(__file__).with_name('install.ps1')
-        powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
-        result = subprocess.run(
-            [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-             '-File', str(installer), '-BundlePath', sys.executable],
-            creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True,
-            env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'},
-        )
-        if result.returncode:
-            import ctypes
-            error = result.stderr.decode('oem', errors='replace').strip()
-            ctypes.windll.user32.MessageBoxW(None, f'설치를 완료하지 못했습니다.\n\n{error}', '보안 브리핑', 0x10)
-        return result.returncode
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=('collect', 'open'))
+    parser.add_argument('command', choices=('collect', 'open', 'serve'))
     parser.add_argument('--db', default=DB_PATH, type=Path)
     args = parser.parse_args()
     if args.command == 'collect':
         with closing(connect(args.db)) as db:
             ok = collect(db)
             weekly.automatic(db)
+            check_update(db)
             return 0 if ok else 1
 
     try:
@@ -549,6 +559,8 @@ def main():
     except OSError as error:
         if error.errno != errno.EADDRINUSE and getattr(error, 'winerror', None) not in (10013, 10048):
             raise
+        if args.command == 'serve':
+            return 0
         try:
             visit = Request(APP_URL + 'visit', data=b'', headers={'Origin': APP_URL.rstrip('/')}, method='POST')
             with urlopen(visit, timeout=2) as response:
@@ -565,9 +577,10 @@ def main():
 
     with server:
         server.db_path = args.db
-        with closing(connect(args.db)) as db:
-            record_visit(db)
-        webbrowser.open(APP_URL)
+        if args.command == 'open':
+            with closing(connect(args.db)) as db:
+                record_visit(db)
+            webbrowser.open(APP_URL)
         server.serve_forever()
 
 
