@@ -72,6 +72,9 @@ foreach ($link in @(
     $shortcut.Save()
 }
 
+# New or removed desktop shortcuts often stay invisible until a refresh: let Windows redraw the desktop and icons.
+try { Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden -Wait } catch {}
+
 # Older versions: earlier app-* folders and the one-file exe build. Anything still locked goes next time.
 Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*' | Where-Object FullName -ne $folder |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }

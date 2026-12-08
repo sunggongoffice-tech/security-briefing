@@ -27,6 +27,9 @@ try {
         $answer = Read-Host '수집한 기사·AI 브리핑 기록(issues.db)과 AI 로그인 도구(ai-tools)도 지울까요? 지우려면 y, 남기려면 Enter'
         if ($answer -eq 'y') { Remove-Item -LiteralPath $root -Recurse -Force }
     }
+    # New or removed desktop shortcuts often stay invisible until a refresh: let Windows redraw the desktop and icons.
+    try { Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden -Wait } catch {}
+
     Write-Host '보안 브리핑을 제거했습니다. 재부팅하지 않아도 됩니다.'
 } catch {
     Write-Host "제거하지 못했습니다. $($_.Exception.Message)"
