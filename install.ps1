@@ -68,6 +68,7 @@ foreach ($link in @(
     $shortcut.TargetPath = $link[1]
     $shortcut.Arguments = $link[2]
     $shortcut.WorkingDirectory = $folder
+    if ($link[0] -eq '보안 브리핑.lnk') { $shortcut.IconLocation = (Join-Path $folder 'staticpp.ico') + ',0' }
     $shortcut.Save()
 }
 
