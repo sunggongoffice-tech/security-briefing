@@ -1,6 +1,6 @@
 # 보안 이슈 수집기 온라인 설치: 압축 프로그램(탐색기)을 거치지 않고 설치 폴더에 바로 풀고, 쓴 파일을 다시 읽어 검증한다.
-# 사용: PowerShell 창에 아래 한 줄을 붙여 넣는다 (릴리스 페이지에 안내).
-#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((New-Object Net.WebClient).DownloadData('https://github.com/sunggongoffice-tech/security-briefing/releases/latest/download/get.ps1')))
+# release.py가 이 파일을 install-online.cmd 안에 넣어 배포한다. 인터넷에서 받는 것은 ZIP 데이터뿐이고,
+# 받은 스크립트를 메모리에서 실행(iex)하지 않는다: 백신이 그 방식을 Fileless 악성코드로 차단한다.
 & {
     $ErrorActionPreference = 'Stop'
     $repo = 'https://github.com/sunggongoffice-tech/security-briefing/releases/'

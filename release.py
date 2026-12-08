@@ -8,7 +8,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-DEV_ONLY = {'.gitignore', 'AGENTS.md', 'release.py', '배포.cmd', 'test_app.py', 'test_release.py', 'get.ps1', 'install-online.cmd'}
+DEV_ONLY = {'.gitignore', 'AGENTS.md', 'release.py', '배포.cmd', 'test_app.py', 'test_release.py', 'get.ps1'}
 
 
 def run(*args, capture=False):
@@ -51,6 +51,30 @@ def build(version, files, dist, root=ROOT):
     return archive
 
 
+# A batch/PowerShell hybrid: cmd copies the file to a .ps1, re-saves it as UTF-8 with BOM (PowerShell 5.1 reads a
+# BOM-less file in the PC's ANSI code page, which may be 949 or 65001) and runs it with -File. PowerShell reads the
+# cmd lines as a comment. No downloaded code is executed: antivirus blocks that as a fileless attack.
+ONLINE_HEADER = r"""<# :
+@echo off
+set "SBPS=%TEMP%\security-briefing-install.ps1"
+copy /y "%~f0" "%SBPS%" >nul
+powershell.exe -NoProfile -Command "[IO.File]::WriteAllText($env:SBPS, [IO.File]::ReadAllText($env:SBPS, [Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true))"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SBPS%"
+del "%SBPS%" >nul 2>&1
+pause
+goto :eof
+#>
+"""
+
+
+def online_installer(dist, root=ROOT):
+    script = ONLINE_HEADER + (root / 'get.ps1').read_text(encoding='utf-8')
+    lines = script.replace('\r\n', '\n').split('\n')
+    path = dist / 'install-online.cmd'
+    path.write_bytes('\r\n'.join(lines).encode('utf-8'))  # cmd needs CRLF; no BOM so cmd's first line stays clean
+    return path
+
+
 def release_notes(version):
     """Public release page text for auditors; the change note stays in the git commit."""
     return f"""ISMS 심사원을 위한 보안 뉴스 수집 앱입니다. 보안뉴스, 데일리시큐, 전자신문 보안 분야와 주요 언론의 보안 관련 기사를 30분마다 모아 한 화면에 보여 줍니다. 매주 월요일에는 AI가 지난 한 주의 주요 사건을 정리하고, 심사 현장에서 확인할 질문과 증적을 담은 브리핑을 만들어 줍니다.
@@ -62,7 +86,7 @@ def release_notes(version):
 1. 이 페이지 아래쪽 **Assets**에서 `security-briefing-{version}.zip`을 클릭합니다.
 2. 브라우저가 파일을 **다운로드** 폴더에 저장합니다. 브라우저가 "일반적으로 다운로드되지 않는 파일"이라고 경고하면 **유지**(또는 **저장**)를 누릅니다.
 
-`Source code (zip)`, `Source code (tar.gz)`, `latest.json`, `get.ps1`은 받지 않아도 됩니다.
+`Source code (zip)`, `Source code (tar.gz)`, `latest.json`은 받지 않아도 됩니다.
 
 ## 설치 (Windows)
 1. 받은 ZIP 파일을 마우스 오른쪽 버튼으로 눌러 **압축 풀기**를 합니다.
@@ -103,7 +127,7 @@ def main():
     archive = build(version, sources(), ROOT / 'dist')
     run('git', 'tag', f'v{version}')
     run('git', 'push', '-q', 'origin', 'HEAD', f'v{version}')
-    run('gh', 'release', 'create', f'v{version}', str(archive), str(ROOT / 'dist' / 'latest.json'), str(ROOT / 'get.ps1'), str(ROOT / 'install-online.cmd'),
+    run('gh', 'release', 'create', f'v{version}', str(archive), str(ROOT / 'dist' / 'latest.json'), str(online_installer(ROOT / 'dist')),
         '--title', f'보안 이슈 수집기 v{version}', '--notes', release_notes(version))
     print(f'v{version} 배포를 마쳤습니다. 설치된 PC는 다음 예약 수집(30분 이내)에 업데이트합니다.')
 
