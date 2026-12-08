@@ -20,6 +20,9 @@ LABEL = '공용'
 TAG = 'briefings'
 ASSET = 'shared-briefings.json'
 URL = f'{updater.DOWNLOADS}{TAG}/{ASSET}'
+PAGE = f'https://github.com/{updater.REPO}/releases/tag/{TAG}'
+# How this PC gets weekly briefings: receive only, make with its own AI, or make and publish for everyone.
+MODES = ('receive', 'ai', 'publish')
 STATUS = '공용 브리핑'
 WEEKS = 8
 LIMIT = 5 * 1024 * 1024
@@ -28,6 +31,8 @@ LIMIT = 5 * 1024 * 1024
 def initialize(db):
     db.execute('''CREATE TABLE IF NOT EXISTS shared_state(id INTEGER PRIMARY KEY CHECK(id=1),
         publish INTEGER NOT NULL DEFAULT 0, digest TEXT, published TEXT, error TEXT)''')
+    if 'mode' not in {c[1] for c in db.execute('PRAGMA table_info(shared_state)')}:
+        db.execute('ALTER TABLE shared_state ADD COLUMN mode TEXT')
 
 
 def state(db):
@@ -40,6 +45,32 @@ def set_publish(db, on):
     with db:
         db.execute('INSERT INTO shared_state(id,publish) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET publish=excluded.publish, digest=NULL',
                    (int(on),))
+
+
+def mode(db):
+    current = state(db)
+    if current and current['mode'] in MODES:
+        return current['mode']
+    if current and current['publish']:
+        return 'publish'
+    own = db.execute('SELECT 1 FROM weekly_reports WHERE provider<>? LIMIT 1', (SHARED,)).fetchone()
+    return 'ai' if own else 'receive'
+
+
+def set_mode(db, value):
+    if value not in MODES or (value == 'publish' and not gh()):
+        raise ValueError('선택할 수 없는 방식입니다.')
+    set_publish(db, value == 'publish')
+    with db:
+        db.execute('UPDATE shared_state SET mode=? WHERE id=1', (value,))
+
+
+def received_weeks(db):
+    return [row[0] for row in db.execute('SELECT week FROM weekly_reports WHERE provider=? ORDER BY week DESC', (SHARED,))]
+
+
+def published_weeks(db):
+    return sorted(json.loads(export(db))['weeks'], reverse=True)
 
 
 def gh():
@@ -62,14 +93,14 @@ def export(db):
     return json.dumps({'format': 1, 'weeks': chosen}, ensure_ascii=False, sort_keys=True).encode()
 
 
-def publish(db, run=subprocess.run):
-    """Upload when the exported reports changed. Returns True when something was uploaded."""
+def publish(db, run=subprocess.run, force=False):
+    """Upload when the exported reports changed (or always with force). Returns True when something was uploaded."""
     current = state(db)
     if not current or not current['publish']:
         return False
     payload = export(db)
     digest = hashlib.sha256(payload).hexdigest()
-    if digest == current['digest']:
+    if digest == current['digest'] and not force:
         return False
     program = gh()
     error = None

@@ -491,15 +491,39 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control','no-store')
             self.end_headers()
             return
-        if path.path in ('/shared/on', '/shared/off'):
+        if path.path in ('/settings/mode', '/shared/now'):
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 <= size <= 256:
+                    raise ValueError()
+                fields = parse_qs(self.rfile.read(size).decode(), max_num_fields=2)
+            except ValueError:
+                self.send_error(400)
+                return
             with closing(connect(self.server.db_path)) as db:
-                shared.set_publish(db, path.path == '/shared/on')
-                if path.path == '/shared/on':
-                    shared.publish(db)
-                    error = shared.state(db)['error']
-                notice = ('공용 브리핑 배포를 켰습니다.' + (f' 업로드 오류: {error}' if error else '')) if path.path == '/shared/on' else '공용 브리핑 배포를 껐습니다.'
+                try:
+                    if path.path == '/settings/mode':
+                        shared.set_mode(db, fields.get('mode', [''])[0])
+                    mode = shared.mode(db)
+                    if mode == 'publish':
+                        shared.publish(db, force=True)
+                        error = shared.state(db)['error']
+                        weeks = len(shared.published_weeks(db))
+                        notice = f'업로드하지 못했습니다. {error}' if error else f'공용 브리핑 {weeks}주치를 GitHub에 올렸습니다. 다른 분들 앱이 30분 안에 받아 갑니다.'
+                    else:
+                        changed = shared.receive(db)
+                        status = db.execute('SELECT last_error FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()
+                        weeks = len(shared.received_weeks(db))
+                        if status and status['last_error']:
+                            notice = f'공용 브리핑을 받지 못했습니다. {status["last_error"]}'
+                        else:
+                            notice = f'공용 브리핑 {weeks}주치를 받아 두었습니다' + (f' (새로 받거나 바뀐 주 {changed}개).' if changed else '.')
+                        if path.path == '/settings/mode' and mode == 'ai':
+                            notice = 'AI로 직접 만들기로 바꿨습니다. 아래에서 계정을 연결하세요. ' + notice
+                except ValueError as failure:
+                    notice = str(failure)
             self.send_response(303)
-            self.send_header('Location', '/settings?' + urlencode({'notice': notice[:300]}))
+            self.send_header('Location', '/settings?' + urlencode({'notice': notice[:300]}) + '#mode')
             self.end_headers()
             return
         if path.path == '/shutdown':

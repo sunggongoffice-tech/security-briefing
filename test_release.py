@@ -167,5 +167,34 @@ class SharedBriefingTest(unittest.TestCase):
             self.assertIsNone(sub.execute('SELECT last_error FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()[0])
 
 
+class BriefingModeTest(unittest.TestCase):
+    def test_modes_drive_the_settings_screen(self):
+        from unittest.mock import patch
+        import shared, weekly
+        with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'm.db')) as db:
+            self.assertEqual(shared.mode(db), 'receive')  # fresh PC: just receive
+            with patch.object(shared, 'gh', return_value=None):
+                html = weekly.settings(db, '공용 브리핑 0주치를 받아 두었습니다.')
+                self.assertIn('class="notice"', html)
+                self.assertIn('aria-pressed="true"><strong>공용 브리핑 받기', html)
+                self.assertIn('아직 받은 공용 브리핑이 없습니다', html)
+                self.assertIn('<details class="ai-settings">', html)
+                self.assertNotIn('value="publish"', html)  # no GitHub CLI: no publish card
+                with self.assertRaises(ValueError):
+                    shared.set_mode(db, 'publish')
+            shared.set_mode(db, 'ai')
+            with patch.object(shared, 'gh', return_value=None):
+                html = weekly.settings(db)
+            self.assertNotIn('<details class="ai-settings">', html)
+            with patch.object(shared, 'gh', return_value='gh'):
+                shared.set_mode(db, 'publish')
+                self.assertTrue(shared.state(db)['publish'])
+                self.assertIn('배포할 브리핑이 아직 없습니다', weekly.settings(db))
+            shared.set_mode(db, 'receive')
+            self.assertFalse(shared.state(db)['publish'])
+            self.assertEqual(weekly.week_chips(['2026-11-30']), '<li>11/30 주</li>')
+            self.assertEqual(weekly.kst_label('2026-12-07T06:46:33+00:00'), '12/7 15:46')
+
+
 if __name__ == '__main__':
     unittest.main()

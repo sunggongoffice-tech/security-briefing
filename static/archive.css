@@ -125,3 +125,20 @@ main.archive.settings{position:relative;max-width:62rem}.settings .skin-switch{r
 .regenerate>div p{margin:0;font-size:.88rem;line-height:1.55;justify-self:stretch}
 /* Reading width: the report sat inside four padded layers and kept only half the screen for text. */
 @media(min-width:1000px){.stacks{grid-template-columns:minmax(12rem,15rem) minmax(0,1fr)}.archive .folio{padding:clamp(.75rem,1.6vw,1.4rem)}.archive .folio>.brief{padding:clamp(.75rem,1.6vw,1.4rem)}}
+/* Briefing settings: how this PC gets briefings, and what has happened so far. */
+.mode-panel{margin-bottom:2rem}
+.mode-panel .notice{margin:.6rem 0 1rem;padding:.8rem 1rem;border-left:4px solid var(--teal);background:color-mix(in srgb,var(--teal) 12%,transparent);font-weight:700}
+.mode-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.8rem;margin:1rem 0}
+.mode-cards button{display:grid;gap:.35rem;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;cursor:pointer;min-height:44px}
+.mode-cards button:hover{border-color:var(--teal)}
+.mode-cards button[aria-pressed=true]{border:2px solid var(--teal);background:color-mix(in srgb,var(--teal) 8%,var(--paper))}
+.mode-cards strong{font-size:1.05rem}.mode-cards span{font-size:.9rem;color:var(--muted);line-height:1.5}
+.mode-cards em{font-style:normal;font-size:.8rem;font-weight:700;color:var(--teal)}
+.share-status{border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;display:grid;gap:.4rem}
+.share-status strong{font-size:1.1rem}.share-status p{margin:0}.share-status form{margin-top:.3rem}
+.share-status .failure{color:#b3261e;font-weight:700}
+.weeks{display:flex;flex-wrap:wrap;gap:.4rem;list-style:none;padding:0;margin:.2rem 0}
+.weeks li{border:1px solid var(--line);border-radius:999px;padding:.1rem .7rem;font-size:.85rem}
+.ai-settings>summary{cursor:pointer;font-weight:700;padding:.8rem 0;border-top:1px solid var(--line)}
+.brief-wait{border:1px dashed var(--line);border-radius:6px;padding:1rem 1.2rem;margin-top:1rem}
+.brief-wait p{margin:.3rem 0}

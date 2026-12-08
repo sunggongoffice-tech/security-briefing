@@ -286,9 +286,11 @@ def panel(db, start, end, notice='', skills=False):
     if notice:
         pieces.append('<p role="status">'+escape(notice)+'</p>')
     # 'shared' is the briefing another PC published (shared.py); shown after this PC's own.
+    shown = False
     for provider,name in [*NAMES.items(), ('shared', '공용')]:
         saved=db.execute('SELECT body,sources FROM weekly_reports WHERE week=? AND provider=?',(key,provider)).fetchone()
         if saved:
+            shown = True
             sources=json.loads(saved['sources'])
             doc = audit_report.unpack(saved['body'])
             if skills and not doc:
@@ -325,6 +327,11 @@ def panel(db, start, end, notice='', skills=False):
             for s in sources:
                 pieces.append(f'<li id="{provider}-{s["id"]}"><a href="{escape(s["url"])}" target="_blank" rel="noreferrer">{escape(s["title"])}</a> · {escape(s["publisher"])}</li>')
             pieces.append('</ol></details>')
+    if not shown:
+        pieces.append('<div class="brief-wait"><p><b>이 주차 브리핑이 아직 없습니다.</b></p>'
+                      '<p>공용 브리핑을 받는 중이면, 배포하는 PC가 올린 뒤 30분 안에 여기에 자동으로 나타납니다. '
+                      'AI 계정이 있으면 위의 <b>브리핑 생성</b>으로 직접 만들 수도 있습니다. '
+                      '<a href="/settings#mode">브리핑 설정 보기</a></p></div>')
     return ''.join(pieces)+'</section>'
 
 
@@ -358,9 +365,17 @@ def ai_options(active, allow_off=False):
 
 
 def settings(db,notice=''):
-    pieces = ['<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 설정 · 요약 서고</title><link rel="stylesheet" href="/static/skins.css"><link rel="stylesheet" href="/static/archive.css"><link rel="stylesheet" href="/static/audit.css"><script src="/static/skins.js"></script><script defer src="/static/login-return.js"></script><script defer src="/static/model-deck.js"></script><main class="archive settings"><a href="/archive">← 요약 서고</a><div class="skin-switch" hidden><button data-skin-option="briefing">신문</button><button data-skin-option="sf">SF</button></div><h1>AI 설정</h1><section class="folio" id="ai-account">']
-    if notice:
-        pieces.append('<p role="status">'+escape(notice)+'</p>')
+    import shared  # shared imports this module
+    mode = shared.mode(db)
+    pieces = ['<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>브리핑 설정 · 요약 서고</title><link rel="stylesheet" href="/static/skins.css"><link rel="stylesheet" href="/static/archive.css"><link rel="stylesheet" href="/static/audit.css"><script src="/static/skins.js"></script><script defer src="/static/login-return.js"></script><script defer src="/static/model-deck.js"></script><main class="archive settings"><a href="/archive">← 요약 서고</a><div class="skin-switch" hidden><button data-skin-option="briefing">신문</button><button data-skin-option="sf">SF</button></div><h1>브리핑 설정</h1><section class="folio" id="ai-account">']
+    pieces.append(mode_section(db, mode, notice))
+    pieces.append(ai_settings(db) if mode != 'receive' else
+                  '<details class="ai-settings"><summary>AI로 직접 만들기 설정 (선택)</summary>' + ai_settings(db) + '</details>')
+    return ''.join(pieces)+'</section></main></html>'
+
+
+def ai_settings(db):
+    pieces = []
     pieces.append('<h2>계정 연결</h2><p>로그아웃하면 이 PC에서 같은 CLI를 쓰는 다른 앱에도 적용됩니다.</p>')
     for provider,name in NAMES.items():
         state = account_state(provider)
@@ -416,26 +431,55 @@ def settings(db,notice=''):
 <a href="https://geminicli.com/docs/get-started/authentication/" target="_blank" rel="noreferrer">Google 계정 안내</a></li>
 <li>로그인 후 앱으로 돌아와 서고 상단에서 AI를 고르고 브리핑 생성을 누르세요. 매주 받아보려면 설정에서 자동 생성 AI를 선택하고 저장하세요.
 월요일 첫 예약 수집 때 생성하며 PC가 꺼져 있었다면 그 주의 다음 수집 때 시도합니다. 생성한 결과는 이 PC에 저장됩니다.</li></ol></details>""")
-    pieces.append(shared_section(db))
-    return ''.join(pieces)+'</section></main></html>'
+    return ''.join(pieces)
 
 
-def shared_section(db):
-    import shared  # shared imports this module
+def kst_label(value):
+    if not value:
+        return '아직 없음'
+    moment = datetime.fromisoformat(value).astimezone(KST)
+    return f'{moment.month}/{moment.day} {moment:%H:%M}'
+
+
+def week_chips(weeks):
+    return ''.join(f'<li>{int(w[5:7])}/{int(w[8:10])} 주</li>' for w in weeks)
+
+
+def mode_section(db, mode, notice=''):
+    import shared
+    cards = [('receive', '공용 브리핑 받기', 'AI 없이 다른 분이 만든 주간 브리핑을 자동으로 받습니다. 할 일이 없습니다.'),
+             ('ai', '내 AI로 직접 만들기', 'ChatGPT나 Gemini 계정으로 이 PC에서 만듭니다. 공용 브리핑도 함께 받습니다.')]
+    if shared.gh() or mode == 'publish':
+        cards.append(('publish', '만들어서 모두에게 배포', '이 PC가 만든 브리핑을 GitHub에 올려 다른 분들이 받게 합니다.'))
+    html = ['<section class="mode-panel" id="mode"><h2>브리핑을 어떻게 볼까요?</h2>']
+    if notice:
+        html.append('<p class="notice" role="status">' + escape(notice) + '</p>')
+    html.append('<form method="post" action="/settings/mode" class="mode-cards">')
+    for value, title, text in cards:
+        on = value == mode
+        html.append(f'<button name="mode" value="{value}" aria-pressed="{str(on).lower()}"><strong>{title}</strong><span>{text}</span>'
+                    + ('<em>사용 중</em>' if on else '') + '</button>')
+    html.append('</form><div class="share-status">')
     current = shared.state(db)
-    status = db.execute('SELECT * FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()
-    html = ['<h2>공용 브리핑</h2>']
-    if current and current['publish']:
-        when = current['published'] or ''
-        html.append('<p>이 PC가 만든 브리핑을 GitHub에 올려 다른 분들 앱이 자동으로 받아 갑니다. 새 브리핑을 만들면 30분 안에 올라갑니다.</p>')
-        html.append(f'<p role="status">마지막 배포: {escape(when[:16].replace("T", " ")) or "아직 없음"} (UTC)' + (f' · 오류: {escape(current["error"])}' if current['error'] else '') + '</p>')
-        html.append('<form method="post" action="/shared/off"><button>배포 끄기</button></form>')
+    if mode == 'publish':
+        weeks = shared.published_weeks(db)
+        html.append(f'<strong>공용 브리핑 {len(weeks)}주치 배포 중</strong>' if weeks else '<strong>배포할 브리핑이 아직 없습니다</strong>')
+        html.append(f'<ul class="weeks">{week_chips(weeks)}</ul>')
+        html.append(f'<p>마지막 배포 {kst_label(current["published"])} · 새 브리핑을 만들면 바로 올라갑니다. '
+                    f'<a href="{shared.PAGE}" target="_blank" rel="noreferrer">GitHub에서 보기 ↗</a></p>')
+        if current['error']:
+            html.append('<p class="failure">배포 오류 · ' + escape(current['error']) + '</p>')
+        html.append('<form method="post" action="/shared/now"><button>지금 배포</button></form>')
     else:
-        got = status['last_success'] if status else ''
-        html.append('<p>AI를 쓰지 않아도 다른 분이 만든 주간 브리핑을 자동으로 받아 요약 서고에 <b>공용</b>으로 보여 줍니다.</p>')
-        html.append(f'<p role="status">마지막 확인: {escape((got or "")[:16].replace("T", " ")) or "아직 없음"} (UTC)' + (f' · 오류: {escape(status["last_error"])}' if status and status['last_error'] else '') + '</p>')
-        if shared.gh():
-            html.append('<details><summary>이 PC에서 공용 브리핑 배포하기</summary><p>이 PC의 브리핑(최근 8주)을 공개 GitHub 저장소에 올립니다. GitHub CLI(gh) 로그인이 필요합니다.</p><form method="post" action="/shared/on"><button>배포 켜기</button></form></details>')
+        weeks = shared.received_weeks(db)
+        status = db.execute('SELECT * FROM feed_status WHERE category=?', (shared.STATUS,)).fetchone()
+        html.append(f'<strong>공용 브리핑 {len(weeks)}주치 받음</strong>' if weeks else '<strong>아직 받은 공용 브리핑이 없습니다</strong>')
+        html.append(f'<ul class="weeks">{week_chips(weeks)}</ul>')
+        html.append(f'<p>마지막 확인 {kst_label(status["last_success"] if status else "")} · 30분마다 자동으로 확인합니다.</p>')
+        if status and status['last_error']:
+            html.append('<p class="failure">받기 오류 · ' + escape(status['last_error']) + '</p>')
+        html.append('<form method="post" action="/shared/now"><button>지금 받기</button></form>')
+    html.append('</div></section>')
     return ''.join(html)
 
 
