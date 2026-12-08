@@ -36,6 +36,12 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual(target, root / f'app-{newer}')
             self.assertEqual((target / '브리핑 프롬프트.txt').read_text(encoding='utf-8'), '규칙')
             self.assertEqual([p.name for p in root.iterdir()], [f'app-{newer}'])  # no staging leftovers
+            self.assertEqual(updater.verify(target), [])
+            (target / '브리핑 프롬프트.txt').write_text('보안 프로그램이 바꿈', encoding='utf-8')
+            self.assertEqual(updater.verify(target), ['브리핑 프롬프트.txt'])
+            (target / 'python' / 'pythonw.exe').unlink()
+            self.assertIn('python/pythonw.exe', updater.verify(target))
+            (target / '브리핑 프롬프트.txt').write_text('규칙', encoding='utf-8')
 
             tampered = lambda url, limit: latest if url == updater.LATEST else data + b'x'
             (target / 'VERSION').unlink()

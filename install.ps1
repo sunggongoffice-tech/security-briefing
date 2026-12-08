@@ -82,5 +82,6 @@ if ($Update) {
     Start-ScheduledTask -TaskName $taskName
     # Start inside the install folder: an inherited working directory would lock the unzipped folder.
     Start-Process -FilePath $program -ArgumentList ('"{0}" open' -f $app) -WorkingDirectory $folder
-    Write-Host "보안 브리핑 $version 설치를 마쳤습니다. 이 폴더는 이제 지워도 됩니다."
+    $copied = [IO.Path]::GetFullPath($source).TrimEnd('') -ne [IO.Path]::GetFullPath($folder).TrimEnd('')
+    Write-Host ("보안 브리핑 $version 설치를 마쳤습니다." + $(if ($copied) { ' 압축을 푼 폴더는 이제 지워도 됩니다.' } else { '' }))
 }

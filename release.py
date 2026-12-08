@@ -8,7 +8,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-DEV_ONLY = {'.gitignore', 'AGENTS.md', 'release.py', '배포.cmd', 'test_app.py', 'test_release.py'}
+DEV_ONLY = {'.gitignore', 'AGENTS.md', 'release.py', '배포.cmd', 'test_app.py', 'test_release.py', 'get.ps1', 'install-online.cmd'}
 
 
 def run(*args, capture=False):
@@ -38,9 +38,12 @@ def build(version, files, dist, root=ROOT):
     dist.mkdir(exist_ok=True)
     name = f'security-briefing-{version}'
     archive = dist / f'{name}.zip'
+    # Per-file hashes let installers re-read what they wrote: company DRM can alter or block single files.
+    manifest = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
     with ZipFile(archive, 'w', ZIP_DEFLATED) as bundle:
         for path in files:
             bundle.write(path, f'{name}/{path.relative_to(root).as_posix()}')
+        bundle.writestr(f'{name}/MANIFEST.json', json.dumps(manifest, ensure_ascii=False, indent=0))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     import updater
     latest = dict(version=version, url=f'{updater.DOWNLOADS}v{version}/{archive.name}', sha256=digest)
@@ -52,11 +55,14 @@ def release_notes(version):
     """Public release page text for auditors; the change note stays in the git commit."""
     return f"""ISMS 심사원을 위한 보안 뉴스 수집 앱입니다. 보안뉴스, 데일리시큐, 전자신문 보안 분야와 주요 언론의 보안 관련 기사를 30분마다 모아 한 화면에 보여 줍니다. 매주 월요일에는 AI가 지난 한 주의 주요 사건을 정리하고, 심사 현장에서 확인할 질문과 증적을 담은 브리핑을 만들어 줍니다.
 
+## 회사 보안 프로그램 때문에 압축이 풀리지 않는 PC
+아래 **Assets**에서 `install-online.cmd`를 받아 더블클릭합니다. 압축을 풀지 않고 프로그램을 직접 받아 설치하며, 설치한 파일을 하나씩 다시 읽어 원본과 같은지 확인합니다. 보안 프로그램이 바꾼 파일이 있으면 그 파일 이름을 알려 줍니다. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
+
 ## 내려받기
 1. 이 페이지 아래쪽 **Assets**에서 `security-briefing-{version}.zip`을 클릭합니다.
 2. 브라우저가 파일을 **다운로드** 폴더에 저장합니다. 브라우저가 "일반적으로 다운로드되지 않는 파일"이라고 경고하면 **유지**(또는 **저장**)를 누릅니다.
 
-`Source code (zip)`, `Source code (tar.gz)`, `latest.json`은 받지 않아도 됩니다.
+`Source code (zip)`, `Source code (tar.gz)`, `latest.json`, `get.ps1`은 받지 않아도 됩니다.
 
 ## 설치 (Windows)
 1. 받은 ZIP 파일을 마우스 오른쪽 버튼으로 눌러 **압축 풀기**를 합니다.
@@ -97,7 +103,7 @@ def main():
     archive = build(version, sources(), ROOT / 'dist')
     run('git', 'tag', f'v{version}')
     run('git', 'push', '-q', 'origin', 'HEAD', f'v{version}')
-    run('gh', 'release', 'create', f'v{version}', str(archive), str(ROOT / 'dist' / 'latest.json'),
+    run('gh', 'release', 'create', f'v{version}', str(archive), str(ROOT / 'dist' / 'latest.json'), str(ROOT / 'get.ps1'), str(ROOT / 'install-online.cmd'),
         '--title', f'보안 이슈 수집기 v{version}', '--notes', release_notes(version))
     print(f'v{version} 배포를 마쳤습니다. 설치된 PC는 다음 예약 수집(30분 이내)에 업데이트합니다.')
 

@@ -43,7 +43,9 @@ def prepare(root, fetch=get):
         raise ValueError('업데이트 주소가 올바르지 않습니다.')
     target = root / f'app-{version}'
     if (target / 'VERSION').is_file():
-        return target  # unpacked earlier, but that install did not finish: run it again
+        if not verify(target):
+            return target  # unpacked earlier, but that install did not finish: run it again
+        shutil.rmtree(target, ignore_errors=True)  # a broken earlier attempt: fetch it again
     data = fetch(url, 200 * 1024 * 1024)
     if hashlib.sha256(data).hexdigest() != info['sha256'].lower():
         raise ValueError('내려받은 업데이트 파일의 해시가 맞지 않습니다.')
@@ -56,9 +58,28 @@ def prepare(root, fetch=get):
     if content.joinpath('VERSION').read_text(encoding='utf-8').strip() != version:
         shutil.rmtree(stage, ignore_errors=True)
         raise ValueError('업데이트 파일의 버전이 맞지 않습니다.')
+    changed = verify(content)
+    if changed:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise ValueError('보안 프로그램이 업데이트 파일을 바꾸거나 막았습니다: ' + ', '.join(changed[:3]))
     content.rename(target)
     shutil.rmtree(stage, ignore_errors=True)
     return target
+
+
+def verify(folder):
+    """Re-read every unpacked file against MANIFEST.json; returns the paths that differ or are missing."""
+    manifest = folder / 'MANIFEST.json'
+    if not manifest.is_file():
+        return []  # releases before v1.3.1 carry no manifest
+    changed = []
+    for name, digest in json.loads(manifest.read_text(encoding='utf-8')).items():
+        try:
+            if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
+                changed.append(name)
+        except OSError:
+            changed.append(name)
+    return changed
 
 
 def launch(target):
