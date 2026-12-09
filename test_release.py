@@ -219,5 +219,29 @@ class HelpPageTest(unittest.TestCase):
                 self.assertIn('/help#weekly', weekly.archive(db))
 
 
+class ArticleListTest(unittest.TestCase):
+    def test_recent_week_by_day_and_past_weeks(self):
+        from app import render
+        with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'l.db')) as db:
+            rows = [('https://e.com/new', '최근 기사', '2026-12-08T01:00:00+00:00'),
+                    ('https://e.com/same', '같은 날 기사', '2026-12-08T03:00:00+00:00'),
+                    ('https://e.com/edge', '일주일 끝 기사', '2026-12-02T01:00:00+00:00'),
+                    ('https://e.com/old', '지난주 기사', '2026-11-25T01:00:00+00:00')]
+            with db:
+                for url, title, published in rows:
+                    db.execute('INSERT INTO articles VALUES (?,?,?,?,?)', (url, title, '보안뉴스', published, '2000-01-01T00:00:00+00:00'))
+                    db.execute("INSERT INTO categories VALUES (?, '사건·사고')", (url,))
+                db.execute("INSERT INTO visit_state VALUES (1, '2026-12-31T00:00:00+00:00', '2026-12-31T00:00:00+00:00')")
+            html = render(db, '')
+            self.assertIn('12월 8일 (화)<span>2건</span>', html)
+            self.assertIn('일주일 끝 기사', html)          # 12/2 is within the 7 days up to 12/8
+            self.assertNotIn('지난주 기사', html)
+            self.assertIn('href="/?category=&amp;week=2026-11-23">11/23 주 <span>1건</span>', html)
+            past = render(db, '', week='2026-11-23')
+            self.assertIn('지난주 기사', past)
+            self.assertNotIn('https://e.com/new', past.split('class="older-weeks"')[0])
+            self.assertIn('← 최근 기사', past)
+
+
 if __name__ == '__main__':
     unittest.main()

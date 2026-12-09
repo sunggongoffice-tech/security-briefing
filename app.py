@@ -1,6 +1,6 @@
 import argparse
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import errno
 from html import escape
@@ -202,7 +202,22 @@ def show_time(value):
     return datetime.fromisoformat(value).astimezone(SEOUL).strftime('%Y-%m-%d %H:%M')
 
 
-def render(db, category, new_only=False):
+WEEKDAYS = '월화수목금토일'
+
+
+def article_day(published):
+    return datetime.fromisoformat(published).astimezone(SEOUL).date() if published else None
+
+
+def day_label(day):
+    if not day:
+        return '날짜 없음'
+    today = datetime.now(SEOUL).date()
+    name = f'{day.month}월 {day.day}일 ({WEEKDAYS[day.weekday()]})'
+    return f'오늘 · {name}' if day == today else f'어제 · {name}' if day == today - timedelta(days=1) else name
+
+
+def render(db, category, new_only=False, week=''):
     statuses = {row['category']: row for row in db.execute('SELECT * FROM feed_status')}
     counts = {'success': 0, 'failure': 0, 'pending': 0}
     status_text = []
@@ -248,9 +263,23 @@ def render(db, category, new_only=False):
         action = '/confirm?' + urlencode({'through': through})
         confirm = f'<form method="post" action="{action}"><button type="submit">여기까지 확인</button></form>'
     lead = '<p class="brief-empty">지난 방문 이후 새 소식이 없습니다.</p>'
-    rows = []
+    # The list shows one week: by default the 7 days up to the newest article (so a PC that was off still sees a
+    # full week), or a chosen past week. New-since-last-visit articles always stay visible in the default view.
+    days = {row['url']: article_day(row['published']) for row in articles}
+    newest = max((day for day in days.values() if day), default=None)
+    if week:
+        first, last = date.fromisoformat(week), date.fromisoformat(week) + timedelta(days=6)
+    else:
+        last = newest
+        first = newest - timedelta(days=6) if newest else None
+    groups = {}
     for row in articles:
-        if new_only and not row['is_new']:
+        day = days[row['url']]
+        in_week = bool(day and first and first <= day <= last)
+        if new_only:
+            if not row['is_new']:
+                continue
+        elif not (in_week or (row['is_new'] and not week)):
             continue
         badge = '<span class="new-badge">새 기사</span> ' if row['is_new'] else ''
         title = f'''{badge}<a href="{escape(row['url'])}" target="_blank" rel="noopener noreferrer">{escape(row['title'])}</a>'''
@@ -260,13 +289,35 @@ def render(db, category, new_only=False):
         if fresh and row['url'] == fresh[0]['url']:
             lead = f'<article class="lead"><div>{category_label}<h3>{title}</h3></div>{meta}</article>'
         else:
-            rows.append(f'<li><div>{category_label}<div class="row-title">{title}</div></div>{meta}</li>')
-    if rows:
-        contents = '<h2 class="list-heading">기사 목록</h2><ul class="articles">' + ''.join(rows) + '</ul>'
+            groups.setdefault(day, []).append(f'<li><div>{category_label}<div class="row-title">{title}</div></div>{meta}</li>')
+    sections = []
+    for day in sorted(groups, key=lambda d: d or date.min, reverse=True):
+        items = groups[day]
+        sections.append(f'<h3 class="day-heading">{day_label(day)}<span>{len(items)}건</span></h3><ul class="articles">{"".join(items)}</ul>')
+    heading = '기사 목록'
+    if week:
+        back = escape('/?' + urlencode({'category': category}))
+        heading = f'{first.month}/{first.day} – {last.month}/{last.day} 기사 <a class="list-back" href="{back}">← 최근 기사</a>'
+    if sections:
+        contents = f'<h2 class="list-heading">{heading}</h2>' + ''.join(sections)
     elif not articles and not new_only:
         contents = '<p class="list-empty">이 분야에 수집된 기사가 없습니다.</p>'
     else:
-        contents = ''
+        contents = f'<h2 class="list-heading">{heading}</h2><p class="list-empty">이 기간에 수집된 기사가 없습니다.</p>' if week else ''
+    if not new_only and first:
+        # Every week that starts before the list shown, counted whole so the number matches what opens.
+        weeks = {}
+        for day in days.values():
+            if day:
+                monday = day - timedelta(days=day.weekday())
+                weeks[monday] = weeks.get(monday, 0) + 1
+        older = {m: n for m, n in weeks.items() if (m != first if week else m < first)}
+        if older:
+            links = ''.join(f'<a href="{escape("/?" + urlencode({"category": category, "week": m.isoformat()}))}"'
+                            + (' aria-current="page"' if week == m.isoformat() else '')
+                            + f'>{m.month}/{m.day} 주 <span>{n}건</span></a>'
+                            for m, n in sorted(older.items(), reverse=True))
+            contents += f'<nav class="older-weeks" aria-label="지난 기사"><h2 class="list-heading">지난 기사</h2>{links}</nav>'
     publisher_counts = db.execute('SELECT publisher, count(*) FROM articles GROUP BY publisher ORDER BY count(*) DESC, publisher').fetchall()
     total = sum(count for _, count in publisher_counts)
     distribution = ''.join(
@@ -384,6 +435,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         query = parse_qs(path.query)
         category = query.get('category', [''])[0]
+        week = query.get('week', [''])[0]
+        try:
+            if week and date.fromisoformat(week).weekday():
+                raise ValueError()
+        except ValueError:
+            self.send_error(400)
+            return
         if category and category not in CATEGORIES:
             self.send_error(400)
             return
@@ -395,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path.path in ('/archive','/skills'):
                 body = weekly.archive(db, query.get('week',[''])[0], query.get('notice', [''])[0][:300],skills=path.path=='/skills').encode()
             else:
-                body = render(db, category, query.get('new') == ['1']).encode()
+                body = render(db, category, query.get('new') == ['1'], week).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))

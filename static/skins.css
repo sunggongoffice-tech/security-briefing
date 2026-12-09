@@ -176,3 +176,12 @@ main .home-rail .weekly-destinations {display:grid;grid-template-columns:repeat(
 @media (prefers-reduced-motion: reduce) {.ufo-lights circle {animation:none}}
 .skin-switch a {border-radius:.2rem;padding:.25rem .6rem;color:var(--muted);font-size:.8rem;font-weight:700;text-decoration:none}
 .skin-switch a:hover {color:var(--ink)}
+/* Article list grouped by day, one week at a time */
+.day-heading {display:flex;justify-content:space-between;align-items:baseline;margin:1.6rem 0 0;padding-bottom:.35rem;border-bottom:1px solid var(--line);font-size:.95rem;color:var(--teal)}
+.day-heading span {font-size:.8rem;font-weight:400;color:var(--muted)}
+.list-back {margin-left:.8rem;font-size:.85rem;font-weight:400}
+.older-weeks {display:flex;flex-wrap:wrap;gap:.5rem;margin-top:2.2rem}
+.older-weeks .list-heading {flex-basis:100%;margin:0 0 .3rem}
+.older-weeks a {border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem;text-decoration:none;font-size:.9rem}
+.older-weeks a:hover,.older-weeks a[aria-current] {border-color:var(--teal);color:var(--teal)}
+.older-weeks a span {color:var(--muted);font-size:.8rem;margin-left:.25rem}
