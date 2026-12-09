@@ -367,7 +367,7 @@ def ai_options(active, allow_off=False):
 def settings(db,notice=''):
     import shared  # shared imports this module
     mode = shared.mode(db)
-    pieces = ['<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>브리핑 설정 · 요약 서고</title><link rel="stylesheet" href="/static/skins.css"><link rel="stylesheet" href="/static/archive.css"><link rel="stylesheet" href="/static/audit.css"><script src="/static/skins.js"></script><script defer src="/static/login-return.js"></script><script defer src="/static/model-deck.js"></script><main class="archive settings"><a href="/archive">← 요약 서고</a><div class="skin-switch" hidden><button data-skin-option="briefing">신문</button><button data-skin-option="sf">SF</button></div><h1>브리핑 설정</h1><section class="folio" id="ai-account">']
+    pieces = ['<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>브리핑 설정 · 요약 서고</title><link rel="stylesheet" href="/static/skins.css"><link rel="stylesheet" href="/static/archive.css"><link rel="stylesheet" href="/static/audit.css"><script src="/static/skins.js"></script><script defer src="/static/login-return.js"></script><script defer src="/static/model-deck.js"></script><main class="archive settings"><a href="/archive">← 요약 서고</a> · <a href="/help#settings">도움말</a><div class="skin-switch" hidden><button data-skin-option="briefing">신문</button><button data-skin-option="sf">SF</button></div><h1>브리핑 설정</h1><section class="folio" id="ai-account">']
     pieces.append(mode_section(db, mode, notice))
     pieces.append(ai_settings(db) if mode != 'receive' else
                   '<details class="ai-settings"><summary>AI로 직접 만들기 설정 (선택)</summary>' + ai_settings(db) + '</details>')
@@ -533,7 +533,7 @@ def archive(db, week='', notice='',skills=False):
                     '새 문서가 완성되면 기존 문서를 바꾸고, 실패하면 기존 문서를 그대로 둡니다.</p>'
                     '<button name="replace" value="1">기존 문서 바꾸기</button></div></details>')
     toolbar += '</form>'
-    toolbar += '<a href="/settings">설정</a></div>'
+    toolbar += '<a href="/settings">설정</a><a href="/help#weekly">도움말</a></div>'
     return f'''<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · 보안 브리핑</title>
 <link rel="stylesheet" href="/static/skins.css"><link rel="stylesheet" href="/static/archive.css"><link rel="stylesheet" href="/static/audit.css">

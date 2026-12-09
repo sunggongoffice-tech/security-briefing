@@ -15,6 +15,7 @@ from unicodedata import normalize
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
+import guide
 import shared
 import updater
 import weekly
@@ -335,6 +336,7 @@ nav a[aria-current],nav a:hover{{color:var(--teal);border-color:var(--teal)}}
 <div class="sf-brand sf-only" aria-hidden="true"><i></i>EVENT HORIZON</div>
 <div class="skin-switch" role="group" aria-label="화면 설정 및 안내" hidden>
 <button type="button" id="tour-start" aria-haspopup="dialog">사용 안내</button>
+<a href="/help">도움말</a>
 <span role="group" aria-label="화면 테마">
 <button type="button" data-skin-option="briefing" aria-pressed="true">신문</button>
 <button type="button" data-skin-option="sf" aria-pressed="false">SF</button></span></div>
@@ -377,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.path in STATIC_FILES:
             self.serve_asset(path.path)
             return
-        if path.path not in ('/', '/archive','/skills','/settings'):
+        if path.path not in ('/', '/archive','/skills','/settings','/help'):
             self.send_error(404)
             return
         query = parse_qs(path.query)
@@ -386,7 +388,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         with closing(connect(self.server.db_path)) as db:
-            if path.path == '/settings':
+            if path.path == '/help':
+                body = guide.page(updater.VERSION).encode()
+            elif path.path == '/settings':
                 body = weekly.settings(db,query.get('notice',[''])[0][:300]).encode()
             elif path.path in ('/archive','/skills'):
                 body = weekly.archive(db, query.get('week',[''])[0], query.get('notice', [''])[0][:300],skills=path.path=='/skills').encode()

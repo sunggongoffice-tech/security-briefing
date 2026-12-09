@@ -142,3 +142,17 @@ main.archive.settings{position:relative;max-width:62rem}.settings .skin-switch{r
 .ai-settings>summary{cursor:pointer;font-weight:700;padding:.8rem 0;border-top:1px solid var(--line)}
 .brief-wait{border:1px dashed var(--line);border-radius:6px;padding:1rem 1.2rem;margin-top:1rem}
 .brief-wait p{margin:.3rem 0}
+/* Help page */
+.help-toc{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:1rem 0 1.4rem;font-weight:700}
+.help-toc a{color:var(--teal);text-decoration:none}.help-toc a:hover{text-decoration:underline}
+.help .folio{max-width:52rem}
+.help-section{padding:1.2rem 0;border-bottom:1px solid var(--line);scroll-margin-top:1rem}
+.help-section:first-child{padding-top:0}
+.help-section h2{margin:0 0 .6rem;font-size:1.35rem}
+.help-section p,.help-section li,.help-section dd{line-height:1.75;word-break:keep-all}
+.help-section ul,.help-section ol{padding-left:1.3rem;margin:.4rem 0}.help-section li{margin:.35rem 0}
+.help-section dt{font-weight:700;margin-top:.9rem}.help-section dd{margin:.2rem 0 0 0;color:var(--ink)}
+.help-section .caution{border-left:3px solid var(--teal);padding:.5rem .9rem;background:color-mix(in srgb,var(--teal) 8%,transparent)}
+.help-version{color:var(--muted);font-size:.85rem;margin-top:1.2rem}
+.help .skin-switch,.archive.settings .skin-switch{width:fit-content;margin-left:auto}
+.archive.help .help-section p{font:inherit;font-size:1rem;letter-spacing:normal;color:var(--ink);line-height:1.75}

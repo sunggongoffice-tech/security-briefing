@@ -196,5 +196,28 @@ class BriefingModeTest(unittest.TestCase):
             self.assertEqual(weekly.kst_label('2026-12-07T06:46:33+00:00'), '12/7 15:46')
 
 
+class HelpPageTest(unittest.TestCase):
+    def test_help_page_is_served_and_linked(self):
+        from threading import Thread
+        from urllib.request import urlopen
+        from app import HOST, Handler, LocalServer, render
+        import weekly
+        with TemporaryDirectory() as directory, LocalServer((HOST, 0), Handler) as server:
+            server.db_path = Path(directory) / 'h.db'
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with urlopen(f'http://{HOST}:{server.server_port}/help', timeout=5) as response:
+                    html = response.read().decode()
+                for heading in ('기사 보기', '브리핑 받는 방법 고르기', '문제가 생겼을 때', f'v{updater.VERSION}'):
+                    self.assertIn(heading, html)
+            finally:
+                server.shutdown()
+                thread.join()
+            with closing(connect(server.db_path)) as db:
+                self.assertIn('href="/help"', render(db, ''))
+                self.assertIn('/help#weekly', weekly.archive(db))
+
+
 if __name__ == '__main__':
     unittest.main()
