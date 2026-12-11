@@ -15,6 +15,7 @@ from unicodedata import normalize
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
+import presence
 import guide
 import shared
 import updater
@@ -50,6 +51,7 @@ APP_URL = f'http://{HOST}:{PORT}/'
 DB_PATH = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'IssueCollector' / 'issues.db'
 STATIC_PATH = Path(__file__).resolve().parent / 'static'
 STATIC_FILES = {
+    '/static/presence.js': 'text/javascript',
     '/static/archive-station.webp': 'image/webp',
     '/static/audit.css': 'text/css',
     '/static/archive.css': 'text/css',
@@ -454,6 +456,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = weekly.archive(db, query.get('week',[''])[0], query.get('notice', [''])[0][:300],skills=path.path=='/skills').encode()
             else:
                 body = render(db, category, query.get('new') == ['1'], week).encode()
+        body = body.replace(b'</html>', b'<script defer src="/static/presence.js"></script></html>', 1)
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
@@ -483,6 +486,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         path = urlsplit(self.path)
+        if path.path == '/presence':
+            with closing(sqlite3.connect(self.server.db_path)) as db:
+                count = presence.heartbeat(db)
+            body = str(count).encode() if count is not None else b''
+            self.send_response(200 if count is not None else 503)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path.path.startswith('/weekly/'):
             parts = path.path.strip('/').split('/')
             fields = {}

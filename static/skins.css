@@ -185,3 +185,6 @@ main .home-rail .weekly-destinations {display:grid;grid-template-columns:repeat(
 .older-weeks a {border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem;text-decoration:none;font-size:.9rem}
 .older-weeks a:hover,.older-weeks a[aria-current] {border-color:var(--teal);color:var(--teal)}
 .older-weeks a span {color:var(--muted);font-size:.8rem;margin-left:.25rem}
+
+.presence-count{position:relative;display:inline-block;align-self:center;font:600 .8rem/1.4 "Malgun Gothic",sans-serif;color:var(--teal);white-space:nowrap}
+.station-banner .presence-count{align-self:flex-start}

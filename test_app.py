@@ -174,5 +174,20 @@ class CollectorTest(unittest.TestCase):
                     thread.join()
 
 
+class PresenceTest(unittest.TestCase):
+    def test_session_lifetime_and_retry(self):
+        import presence
+        from io import BytesIO
+        with closing(sqlite3.connect(':memory:')) as db:
+            first = presence.session_key(db, 1)
+            self.assertEqual(first, presence.session_key(db, 179))
+            self.assertNotEqual(first, presence.session_key(db, 359))
+            with patch('presence.next_attempt', 0), patch('presence.last_count', None):
+                self.assertEqual(2, presence.heartbeat(db, lambda *a, **k: BytesIO(b'{"count":2}')))
+                self.assertEqual(2, presence.heartbeat(db, lambda *a, **k: self.fail('duplicate pulse')))
+                with patch('presence.next_attempt', 0):
+                    self.assertIsNone(presence.heartbeat(db, lambda *a, **k: BytesIO(b'error')))
+
+
 if __name__ == '__main__':
     unittest.main()

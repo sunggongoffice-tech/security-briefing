@@ -24,7 +24,7 @@ def bump(version, kind):
 
 def sources(root=ROOT):
     names = run('git', '-c', 'core.quotepath=false', 'ls-files', capture=True).splitlines()
-    files = [root / name for name in names if name not in DEV_ONLY]
+    files = [root / name for name in names if name not in DEV_ONLY and not name.startswith('backend/')]
     runtime = root / 'python'
     if not (runtime / 'pythonw.exe').is_file():
         raise SystemExit('python 폴더(Windows x64 embeddable Python)가 없습니다.')
