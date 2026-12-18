@@ -141,6 +141,20 @@ def valid(week, entry):
     doc = audit_report.unpack(body)
     if not doc or not isinstance(doc.get('news'), dict):
         return False
+    news = doc['news']
+    if any(key in news for key in ('trends', 'policy', 'watch')):
+        try:
+            audit_report.validate_news(news, {ref['id'] for ref in news['references']})
+        except (KeyError, TypeError, ValueError):
+            return False
+    if not isinstance(doc.get('issues'), list):
+        return False
+    if any(isinstance(item, dict) and ('branches' in item or 'hypothesis' in item)
+           for item in doc.get('issues', [])):
+        try:
+            audit_report.document(body, sources)
+        except (KeyError, TypeError, ValueError):
+            return False
     # Links are rendered as href: only plain web addresses may come from the shared file.
     links = [s for s in sources] + list(doc['news'].get('references', []))
     return all(isinstance(s, dict) and type(s.get('id')) is int and isinstance(s.get('title'), str)

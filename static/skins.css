@@ -188,3 +188,19 @@ main .home-rail .weekly-destinations {display:grid;grid-template-columns:repeat(
 
 .presence-count{position:relative;display:inline-block;align-self:center;font:600 .8rem/1.4 "Malgun Gothic",sans-serif;color:var(--teal);white-space:nowrap}
 .station-banner .presence-count{align-self:flex-start}
+
+.masthead .skin-switch {align-items:center;gap:.2rem;flex-wrap:wrap}
+.masthead .skin-switch span {display:flex;gap:.1rem;border-left:1px solid var(--line);padding-left:.3rem}
+.masthead .skin-switch :is(a,button) {min-height:34px;display:inline-flex;align-items:center;justify-content:center}
+.feed-column .brief-top .visit {gap:.5rem}
+.feed-column .visit :is(button,a) {display:inline-flex;align-items:center;min-height:38px;
+    padding:.3rem .65rem;border:1px solid var(--teal);border-radius:3px;text-decoration:none}
+.feed-column .visit button {background:var(--teal);color:var(--paper);font-weight:bold}
+.feed-column .visit button:hover {background:var(--ink);color:var(--paper)}
+.feed-column .visit form {margin:0}
+[data-skin=sf] .masthead {flex-wrap:wrap}
+@media(max-width:760px) {
+    .masthead .skin-switch {position:static;width:fit-content;margin:0 0 .9rem auto}
+    html:not([data-skin=sf]) main .masthead:has(.skin-switch:not([hidden])) {padding-top:.75rem}
+    .feed-column .brief-top .visit {flex-basis:100%;justify-content:flex-start}
+}

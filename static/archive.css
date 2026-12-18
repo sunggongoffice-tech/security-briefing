@@ -109,14 +109,6 @@ main.archive.settings{position:relative;max-width:62rem}.settings .skin-switch{r
 .archive-tools .report-tabs{display:flex;gap:.35rem;align-items:center;margin:0 auto 0 0;border:0}
 .report-tabs a[aria-current=page]{background:var(--teal);color:var(--paper);font-weight:bold}
 
-.archive header.station-banner a.archive-return {
-    display:inline-flex; align-items:center; gap:.55rem; align-self:start; justify-self:start;
-    width:fit-content; min-height:44px; padding:.35rem .85rem; border-radius:4px;
-    background:#215847; color:#fff; border:1px solid transparent;
-    font:700 .92rem/1.4 "Malgun Gothic",sans-serif; text-decoration:none;
-}
-[data-skin=sf] .archive header.station-banner a.archive-return {background:#ffc48f;color:#25180c;border-color:#ffddb8}
-.archive header.station-banner a.archive-return:hover {text-decoration:underline;text-underline-offset:.2em}
 .regenerate{position:relative}
 .regenerate summary{list-style:none;cursor:pointer;color:var(--muted);border:1px dashed var(--line);border-radius:3px;padding:.4rem .8rem}
 .regenerate summary::-webkit-details-marker{display:none}
@@ -156,3 +148,61 @@ main.archive.settings{position:relative;max-width:62rem}.settings .skin-switch{r
 .help-version{color:var(--muted);font-size:.85rem;margin-top:1.2rem}
 .help .skin-switch,.archive.settings .skin-switch{width:fit-content;margin-left:auto}
 .archive.help .help-section p{font:inherit;font-size:1rem;letter-spacing:normal;color:var(--ink);line-height:1.75}
+
+/* Keep page navigation, reading tabs and generation actions in distinct groups. */
+.archive-nav, .archive .archive-tools, .archive-tools form, .save-preferences {
+    display:flex; align-items:center; gap:.65rem; flex-wrap:wrap;
+}
+.archive-nav {margin-bottom:1rem; gap:1rem}
+.archive-nav a {color:var(--ink);font-size:.9rem;text-decoration:none;font-weight:600}
+.archive-nav a:hover {text-decoration:underline}
+.archive-nav a.archive-return {margin-right:auto;display:flex;align-items:center;gap:.45rem;
+    min-height:42px;padding:0 .95rem;border-radius:4px;background:var(--teal);color:var(--paper)}
+.archive .archive-nav .skin-switch {position:static;margin:0;align-items:center}
+.archive .archive-tools {padding:.8rem 0;border-bottom:1px solid var(--line);margin:.25rem 0 1rem}
+.archive-tools .report-tabs {gap:0;border-bottom:0;flex-wrap:nowrap}
+.archive-tools .report-tabs a {background:transparent;border:0;border-radius:0;color:var(--muted);
+    border-bottom:3px solid transparent;min-height:44px;padding:.55rem .9rem;font-weight:bold}
+.archive-tools .report-tabs a[aria-current] {color:var(--teal);border-bottom-color:var(--teal)}
+.archive-tools :is(select,button,summary), .settings .account-row button {min-height:42px;box-sizing:border-box;font-size:.9rem}
+.archive-tools form {margin-left:auto;gap:.5rem}
+.archive-tools .generate-primary, .settings .save-preferences button {font-weight:bold;background:var(--teal);color:var(--paper)}
+.archive-tools .regenerate summary {border:1px solid var(--line);color:var(--muted)}
+.archive-tools .regenerate button {border-color:#af643e;color:var(--ink)}
+.archive .station-banner .presence-count {margin:.35rem 0}
+.archive .stacks {margin-top:1rem}
+.archive .folio {min-width:0}
+.settings .account-row .visit {display:flex;gap:.45rem;align-items:center}
+.settings .account-row .visit form {margin:0}
+.settings .mode-panel .mode-cards button {min-height:100%;align-content:start;padding:1rem}
+.settings .save-preferences {border-block:1px solid var(--line);margin:1.2rem 0;padding:1rem 0}
+.settings .save-preferences .model-row {flex:1;margin:0;min-width:13rem}
+.settings .save-preferences button {min-height:42px}
+@media(max-width:850px) {
+    .archive .archive-tools form {margin-left:0;width:100%;flex-wrap:wrap}
+    .archive-tools form select {flex:1;min-width:0}
+    .archive .archive-tools .report-tabs {width:100%;display:grid;grid-template-columns:1fr 1fr;text-align:center}
+    .archive .archive-tools {gap:.85rem}
+    .archive .shelf {padding-right:.5rem;min-width:0}
+    .archive .shelf nav {flex-wrap:nowrap}
+    .archive .archive-nav {gap:.75rem}
+    .settings .account-row .visit {margin-left:auto}
+}
+@media(max-width:550px) {
+    .archive-nav a.archive-return {flex-basis:100%;justify-content:center}
+    .archive .archive-nav .skin-switch {margin-left:auto}
+    .archive-tools :is(button,summary,select) {padding:.4rem .55rem;font-size:.81rem}
+    .archive-tools .regenerate>div {width:min(82vw,22rem)}
+    .archive-tools .report-tabs a {padding-inline:.2rem}
+    .archive.settings .save-preferences button {width:100%}
+    .settings .model-row {grid-template-columns:1fr;gap:.25rem}
+    .archive.settings .skin-switch,.archive.help .skin-switch {position:static;margin-top:.6rem}
+    .archive header.station-banner {padding:1rem}
+}
+
+.archive .folio>.brief:has(.audit-doc)>h2 {display:none}
+.archive .folio>.brief:has(.audit-doc)>p:first-of-type {margin:0 0 1rem;font-size:.88rem;font-variant-numeric:tabular-nums}
+.archive .folio>.brief>.audit-doc+.audit-doc {margin-top:1.5rem}
+.archive .folio .audit-doc .audit-cover h2 {text-wrap:balance}
+.archive .folio .audit-doc .audit-cover p {font:inherit;color:#e7f4ee}
+.archive .folio .audit-doc .audit-issue p {font-family:inherit;letter-spacing:normal}

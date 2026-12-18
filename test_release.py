@@ -101,7 +101,7 @@ class RegenerateTest(unittest.TestCase):
         start = datetime(2026, 11, 16, tzinfo=weekly.KST)
         def reply(lead):
             return json.dumps({'focus': '제목', 'lead': lead, 'issues': [], 'practice': None,
-                               'news': {'lead': lead, 'items': [{'title': '사건', 'body': '요약', 'sources': [1]}]}}, ensure_ascii=False)
+                               'news': {'lead': lead, 'trends': [], 'policy': [], 'watch': [], 'items': [{'title': '사건', 'body': '요약', 'sources': [1]}]}}, ensure_ascii=False)
         with TemporaryDirectory() as directory, closing(connect(Path(directory) / 'test.db')) as db:
             with db:
                 db.execute("INSERT INTO articles VALUES ('https://example.com/a','기사','보안뉴스','2026-11-17T01:00:00+00:00',NULL)")
@@ -241,6 +241,26 @@ class ArticleListTest(unittest.TestCase):
             self.assertIn('지난주 기사', past)
             self.assertNotIn('https://e.com/new', past.split('class="older-weeks"')[0])
             self.assertIn('← 최근 기사', past)
+
+
+class EditorialTest(unittest.TestCase):
+    def test_select_evidence_and_updates(self):
+        from selection import select
+        rows = [dict(title=title, body=body, published=str(i), url=str(i))
+                for i, (title, body) in enumerate([
+                    ('해킹으로 개인정보 유출', ''), ('제품 출시 행사', '출시'),
+                    ('조사 결과 과징금', '조사'), ('조사 결과 과징금', '조사'),
+                    ('전체 시설 재가동', '복구 완료')])]
+        self.assertEqual([r['url'] for r in select(rows, 2)], ['3', '4'])
+
+    def test_trend_needs_two_sources_and_old_editions_still_render(self):
+        import audit_report
+        item = dict(title='이슈', body='보도', sources=[1])
+        news = dict(lead='요약', items=[item], policy=[], watch=[], trends=[item])
+        with self.assertRaises(ValueError):
+            audit_report.validate_news(news, {1})
+        legacy = dict(focus='이전 문서', lead='요지', issues=[], practice=None)
+        self.assertIn('이전 문서', audit_report.render(legacy, [], '', ''))
 
 
 if __name__ == '__main__':

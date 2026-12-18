@@ -36,3 +36,34 @@
 .audit-doc .audit-issue{padding:clamp(1rem,2.6vw,2.2rem);container-type:inline-size}
 .audit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem 2rem}
 @container (max-width:640px){.audit-grid{grid-template-columns:minmax(0,1fr);gap:.9rem}}
+
+.archive .audit-doc .digest-label {font:700 1rem/1.4 "Malgun Gothic",sans-serif;
+    padding:.8rem clamp(1rem,2.6vw,2.2rem);margin:0;border:0;background:#e1ede8;color:#175a57}
+.audit-doc .hypothesis {padding:.7rem 0}
+.audit-doc .hypothesis b,.audit-doc .field-check b {color:var(--doc-teal);margin-right:.45rem}
+.audit-doc .criteria,.audit-doc .criteria a {font-size:.85rem;color:var(--doc-muted)}
+.audit-doc .criteria a {white-space:nowrap}
+.audit-doc .field-check {border:1px solid var(--doc-line);padding:.8rem 1rem;border-radius:4px}
+.audit-doc .field-check summary {font-size:.95rem;color:var(--doc-teal);margin:0}
+.audit-doc .field-check dt {font-weight:bold}
+.audit-doc .field-check dd {margin:.25rem 0 .85rem;color:var(--doc-teal)}
+.audit-doc table {border-collapse:collapse;width:100%;table-layout:fixed;word-break:normal;font-size:.91rem;margin:1rem 0}
+.audit-doc :is(th,td) {text-align:left;vertical-align:top;padding:.55rem;border:1px solid var(--doc-line)}
+.audit-doc th {background:#edf4ee}
+.audit-doc th:last-child {width:44%}
+.audit-doc .lesson {background:#eef3eb;border-left:4px solid var(--doc-teal)}
+.audit-doc .lesson h4 {font-size:1.1rem}
+.audit-doc footer .source-excerpt summary {color:var(--doc-teal)}
+[data-skin=sf] .archive .audit-doc .audit-cover {min-height:0;display:block;background:#123c3a;padding:clamp(1.3rem,3vw,2.5rem)}
+[data-skin=sf] .archive .audit-doc .audit-cover::before,[data-skin=sf] .archive .audit-doc .audit-cover::after {display:none}
+@container(max-width:460px) {
+    .audit-doc .field-check {padding:.7rem}
+    .audit-doc table,.audit-doc tbody,.audit-doc tr,.audit-doc td {display:block;width:auto}
+    .audit-doc thead {display:none}
+    .audit-doc td {border:0;padding:.2rem 0}
+    .audit-doc tr {border-block-start:1px solid var(--doc-line);padding:.5rem 0}
+    .audit-doc td::before {font-weight:bold;color:var(--doc-teal)}
+    .audit-doc td:nth-child(1)::before {content:'기록 A · '}
+    .audit-doc td:nth-child(2)::before {content:'기록 B · '}
+    .audit-doc td:nth-child(3)::before {content:'대조 · '}
+}
